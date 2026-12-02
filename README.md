@@ -95,4 +95,4 @@ curl "https://hotluna-9nat.onrender.com/api/v1/pix/c/status?transactionId=ID" \
   -H "cs: $LUNA_CLIENT_SECRET"
 ```
 
-Em `/paineladmin2`, na aba **Minha Gateway PIX**, as contas A, B e a Nexus podem ser editadas. A resposta não devolve o segredo. Segredo em branco mantém o que já está salvo. A documentação da rota C também está em `/doxsc-maximo`.
+Em `/paineladmin2`, na aba **Minha Gateway PIX**, as contas A, B e a Nexus podem ser editadas. A resposta não devolve o segredo. Segredo em branco mantém o que já está salvo. A documentação da rota C também está em `/doxsc-maximo`. O teste de geração fica em `/teste-nexus`.

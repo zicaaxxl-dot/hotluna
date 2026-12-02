@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Teste PIX Nexus</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #0b0d12;
+      color: #f4f4f5;
+      font: 15px/1.45 system-ui, sans-serif;
+    }
+    main { max-width: 640px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    p { color: #a1a1aa; }
+    a { color: #ff9d2e; }
+    form, .result {
+      display: grid;
+      gap: 12px;
+      margin-top: 20px;
+      padding: 16px;
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      background: #12151e;
+    }
+    label { display: grid; gap: 6px; font-size: 13px; color: #d4d4d8; }
+    input, textarea {
+      width: 100%;
+      border: 1px solid #3f3f46;
+      border-radius: 10px;
+      background: #0b0d12;
+      color: white;
+      padding: 10px 12px;
+      font: inherit;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      background: #ff9d2e;
+      color: black;
+      font-weight: 700;
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+    button.secondary { background: #27272a; color: white; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .error { color: #fca5a5; }
+    .ok { color: #86efac; }
+    img { width: 240px; height: 240px; background: white; border-radius: 12px; }
+    code { color: #ff9d2e; }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Teste de PIX da Nexus</h1>
+    <p>Gera uma cobrança só na rota C. As rotas A e B não são chamadas. Use o mesmo <code>ci</code> e <code>cs</code> do <a href="/paineladmin2">/paineladmin2</a>.</p>
+    <form id="pix-form">
+      <div class="row">
+        <label>Client ID (ci)<input id="ci" name="ci" autocomplete="off" required></label>
+        <label>Client Secret (cs)<input id="cs" name="cs" type="password" autocomplete="off" required></label>
+      </div>
+      <div class="row">
+        <label>Valor (R$)<input id="amount" name="amount" inputmode="decimal" value="1.00" required></label>
+        <label>CPF<input id="document" name="document" value="12345678909" required></label>
+      </div>
+      <div class="row">
+        <label>Nome<input id="name" name="name" value="Cliente Teste" required></label>
+        <label>Celular<input id="phone" name="phone" value="11999999999" required></label>
+      </div>
+      <label>E-mail<input id="email" name="email" type="email" value="cliente@teste.com" required></label>
+      <label>Descrição<input id="description" name="description" value="Teste Nexus" required></label>
+      <button id="create" type="submit">Gerar PIX na Nexus</button>
+    </form>
+    <section class="result" id="result" hidden>
+      <p id="message"></p>
+      <img id="qr" alt="QR Code do PIX" hidden>
+      <label>Copia e cola<textarea id="copy" rows="4" readonly></textarea></label>
+      <label>transactionId<input id="tx" readonly></label>
+      <button id="status" class="secondary" type="button">Consultar status na rota C</button>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector("#pix-form");
+    const result = document.querySelector("#result");
+    const message = document.querySelector("#message");
+    const qr = document.querySelector("#qr");
+    const copy = document.querySelector("#copy");
+    const tx = document.querySelector("#tx");
+    const createButton = document.querySelector("#create");
+    const statusButton = document.querySelector("#status");
+
+    function headers() {
+      return {
+        "content-type": "application/json",
+        ci: document.querySelector("#ci").value.trim(),
+        cs: document.querySelector("#cs").value.trim(),
+      };
+    }
+
+    function show(text, ok) {
+      result.hidden = false;
+      message.textContent = text;
+      message.className = ok ? "ok" : "error";
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      createButton.disabled = true;
+      qr.hidden = true;
+      copy.value = "";
+      tx.value = "";
+      show("Gerando cobrança na Nexus...", true);
+      try {
+        const response = await fetch("/api/v1/pix/c/create", {
+          method: "POST",
+          headers: headers(),
+          body: JSON.stringify({
+            amount: Number(String(document.querySelector("#amount").value).replace(",", ".")),
+            payerName: document.querySelector("#name").value.trim(),
+            payerDocument: document.querySelector("#document").value.trim(),
+            payerEmail: document.querySelector("#email").value.trim(),
+            payerPhone: document.querySelector("#phone").value.trim(),
+            description: document.querySelector("#description").value.trim(),
+            externalRef: "teste-nexus",
+          }),
+        });
+        const body = await response.json();
+        if (!body.ok) {
+          show(body.message || "A Nexus não gerou o PIX.", false);
+          return;
+        }
+        const code = body.copyPaste || body.pix_code || body.data?.copyPaste || "";
+        const image = body.qrCodeBase64 || body.data?.qrCodeBase64 || "";
+        tx.value = body.transactionId || body.data?.transactionId || "";
+        copy.value = code;
+        if (image) {
+          qr.src = image;
+          qr.hidden = false;
+        }
+        show("PIX gerado na rota C. O transactionId serve para a consulta.", true);
+      } catch (error) {
+        show("Não foi possível falar com o servidor.", false);
+      } finally {
+        createButton.disabled = false;
+      }
+    });
+
+    statusButton.addEventListener("click", async () => {
+      if (!tx.value) {
+        show("Gere um PIX antes de consultar.", false);
+        return;
+      }
+      statusButton.disabled = true;
+      try {
+        const response = await fetch("/api/v1/pix/c/status?transactionId=" + encodeURIComponent(tx.value), {
+          headers: headers(),
+        });
+        const body = await response.json();
+        show(body.ok ? "Status na rota C: " + body.status : (body.message || "Consulta recusada."), Boolean(body.ok));
+      } catch (error) {
+        show("Não foi possível consultar o status.", false);
+      } finally {
+        statusButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

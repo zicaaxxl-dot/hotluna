@@ -43,6 +43,7 @@ const PAGES = new Map([
   ["/admin2", "admin2.html"],
   ["/admito-aura", "admin.html"],
   ["/doxsc-maximo", "doxsc-maximo.html"],
+  ["/teste-nexus", "teste-nexus.html"],
   ["/paineladmin2", "paineladmin2.html"],
   ["/lunaharts", "lunaharts.html"],
 ]);
