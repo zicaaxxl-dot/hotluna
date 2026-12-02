@@ -63,7 +63,7 @@ export function createPartner(dir, store = null, gateways = null) {
     const stamp = new Date().toISOString();
     let changed = false;
     for (const row of store.all()) {
-      const rowGateway = row.gateway === "b" ? "b" : "a";
+      const rowGateway = row.gateway === "b" || row.gateway === "c" ? row.gateway : "a";
       if (rowGateway !== which || row.partnerNotifiedAt || row.partnerSkippedAt) continue;
       if (!since || String(row.createdAt || "") < since) {
         row.partnerSkippedAt = stamp;
@@ -119,6 +119,9 @@ export function createPartner(dir, store = null, gateways = null) {
         vizzionBSecretSet: gatewayB.secretSet,
         vizzionALulaWebhook: gateways?.webhookPolicy("a")?.enabled === false ? "off" : "on",
         vizzionBLulaWebhook: gateways?.webhookPolicy("b")?.enabled === false ? "off" : "on",
+        nexusPublicKey: gateways?.publicInfo("c")?.publicKey || "",
+        nexusSecretSet: gateways?.publicInfo("c")?.secretSet || false,
+        nexusLulaWebhook: gateways?.webhookPolicy("c")?.enabled === false ? "off" : "on",
       },
       vitrine: { enabled: true, slug: "lunaharts" },
     };
@@ -151,8 +154,12 @@ export function createPartner(dir, store = null, gateways = null) {
       gateways.savePair("a", input.vizzionAPublicKey, input.vizzionASecretKey);
       gateways.savePair("b", input.vizzionBPublicKey, input.vizzionBSecretKey);
     }
+    if (gateways && typeof input.nexusPublicKey === "string") {
+      gateways.savePair("c", input.nexusPublicKey, input.nexusSecretKey);
+    }
     applyLulaSwitch(input.vizzionALulaWebhook, "a");
     applyLulaSwitch(input.vizzionBLulaWebhook, "b");
+    applyLulaSwitch(input.nexusLulaWebhook, "c");
     const nextPassword = String(input.newPassword || "").trim();
     if (nextPassword) account.password = nextPassword;
     save();

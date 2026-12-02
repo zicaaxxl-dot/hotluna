@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import QRCode from "qrcode";
 import { PARTNER_WEBHOOK_URL } from "./partner.mjs";
 import { createPixCharge, findTransaction, gatewayMessage, gatewayName, vizzionConfigured } from "./vizzion.mjs";
+import { createNexusCharge, findNexusCharge, nexusConfigured } from "./nexus.mjs";
 
 const LOOKUP_GAP_MS = 25_000;
 
@@ -122,13 +123,80 @@ function blockedHost(host) {
 export function createPixService({ store, homeConfig, publicBaseUrl, defaultNotifyUrl, gateways = null }) {
   const allowed = catalogCents(homeConfig);
 
+  async function issueNexus(input, payer) {
+    if (!nexusConfigured()) return { ok: false, message: "Chaves da Nexus não configuradas no servidor." };
+    const id = `hl_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
+    const callbackUrl = publicWebhook(publicBaseUrl());
+    let charge;
+    try {
+      charge = await createNexusCharge({
+        amount: payer.amount,
+        description: payer.description,
+        external_id: id,
+        reuse_pending: false,
+        ...(callbackUrl ? { webhook_url: callbackUrl } : {}),
+        customer: { id, name: payer.name, document: payer.document },
+        product: { id: "prod_assinatura_luna", name: payer.description },
+      });
+    } catch (error) {
+      return { ok: false, message: error.message || "Não foi possível gerar o PIX." };
+    }
+    const tx = charge.transaction || {};
+    const copyPaste = tx.pix_copia_cola || "";
+    if (!copyPaste) return { ok: false, message: "A Nexus não devolveu o código PIX." };
+    let qrCodeBase64 = String(tx.qr_code_base64 || "");
+    if (qrCodeBase64 && !qrCodeBase64.startsWith("data:")) qrCodeBase64 = `data:image/png;base64,${qrCodeBase64}`;
+    if (!qrCodeBase64) qrCodeBase64 = await QRCode.toDataURL(copyPaste, { margin: 1, width: 320 });
+    const row = {
+      id,
+      gateway: "c",
+      gatewayId: tx.id || "",
+      webhookToken: "",
+      amountCents: cents(payer.amount),
+      status: "PENDING",
+      description: payer.description,
+      payerName: payer.name,
+      payerDocument: payer.document,
+      externalRef: String(input.externalRef || input.external_id || input.orderId || "").slice(0, 120),
+      notifyUrl: PARTNER_WEBHOOK_URL,
+      partnerNotifiedAt: null,
+      createdAt: new Date().toISOString(),
+      paidAt: null,
+      lastLookupAt: 0,
+    };
+    await store.add(row);
+    return {
+      ok: true,
+      success: true,
+      id,
+      transactionId: id,
+      status: "pending",
+      amount: payer.amount,
+      pix_code: copyPaste,
+      copyPaste,
+      qrCodeBase64,
+      gateway: "c",
+      data: {
+        id,
+        transactionId: id,
+        amount: payer.amount,
+        status: "pending",
+        copyPaste,
+        pix_code: copyPaste,
+        qrCodeBase64,
+        gateway: "c",
+      },
+    };
+  }
+
   async function issue(input, { catalogOnly, gateway = "a" }) {
-    const which = gatewayName(gateway);
+    const which = gateway === "c" ? "c" : gatewayName(gateway);
     const donation = Boolean(catalogOnly) && (
       String(input.donation || "") === "1" || String(input.description || "").trim() === "Doação"
     );
     const payer = validatePayer(input, { catalog: donation || !catalogOnly ? null : allowed, donation });
     if (payer.error) return { ok: false, message: payer.error };
+    if (which === "c") return issueNexus(input, payer);
     if (!vizzionConfigured(which)) {
       return {
         ok: false,
@@ -216,9 +284,19 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   async function status(transactionId, { refresh = false, gateway = "a" } = {}) {
     const row = store.get(transactionId);
     if (!row) return { ok: false, message: "Cobrança não encontrada." };
-    const which = row.gateway === "b" || row.gateway === "a" ? row.gateway : gatewayName(gateway);
+    const which = row.gateway === "c" ? "c" : row.gateway === "b" || row.gateway === "a" ? row.gateway : gatewayName(gateway);
     const stale = Date.now() - (row.lastLookupAt || 0) > LOOKUP_GAP_MS;
-    if (refresh && row.status === "PENDING" && stale && vizzionConfigured(which)) {
+    if (refresh && row.status === "PENDING" && stale && which === "c" && nexusConfigured()) {
+      row.lastLookupAt = Date.now();
+      try {
+        const remote = await findNexusCharge(row.gatewayId || row.id);
+        applyStatus(row, nexusLocalStatus(remote.status));
+        store.update(row.id, row);
+        await notifyIfPaid(row);
+      } catch (error) {
+        if (error.status !== 429) console.error("nexus status", error.status || "", error.message || "");
+      }
+    } else if (refresh && row.status === "PENDING" && stale && which !== "c" && vizzionConfigured(which)) {
       row.lastLookupAt = Date.now();
       try {
         const remote = await findTransaction({ id: row.gatewayId, clientIdentifier: row.id }, which);
@@ -235,8 +313,8 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
 
   async function applyWebhook(body) {
     const transaction = body?.transaction || body?.data?.transaction || {};
-    const id = transaction.identifier || body?.identifier || "";
-    const gatewayId = transaction.id || body?.transactionId || "";
+    const id = transaction.identifier || body?.identifier || (!transaction.id && !body?.transactionId ? body?.external_id : "") || "";
+    const gatewayId = transaction.id || body?.transactionId || body?.transaction_id || "";
     const row = store.get(id) || store.get(gatewayId);
     if (!row) return { ok: false, status: 404 };
     if (row.webhookToken && body?.token && body.token !== row.webhookToken) return { ok: false, status: 401 };
@@ -246,6 +324,8 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
     if (event === "TRANSACTION_CANCELED") status = "CANCELED";
     if (event === "TRANSACTION_REFUNDED") status = "REFUNDED";
     if (event === "TRANSACTION_CHARGED_BACK") status = "CHARGED_BACK";
+    if (event === "payment.confirmed") status = "COMPLETED";
+    if (event === "payment.expired") status = "EXPIRED";
     if (status) applyStatus(row, status);
     store.update(row.id, row);
     await notifyIfPaid(row);
@@ -254,7 +334,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
 
   function paidPayload(row, transactionId) {
     const amount = (row.amountCents || 0) / 100;
-    const gateway = row.gateway === "b" ? "b" : "a";
+    const gateway = row.gateway === "b" ? "b" : row.gateway === "c" ? "c" : "a";
     return {
       event: "TRANSACTION_PAID",
       gateway,
@@ -295,7 +375,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
 
   function routeHold(row) {
     if (!gateways || !row) return "";
-    const policy = gateways.webhookPolicy(row.gateway === "b" ? "b" : "a");
+    const policy = gateways.webhookPolicy(row.gateway === "b" || row.gateway === "c" ? row.gateway : "a");
     if (!policy.enabled) return "hold";
     if (policy.since && String(row.createdAt || "") < policy.since) return "skip";
     return "";
@@ -381,6 +461,15 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   }
 
   return { issue, status, applyWebhook, notifyOutstanding, resend };
+}
+
+function nexusLocalStatus(status) {
+  const value = String(status || "").toLowerCase();
+  if (value === "paid") return "PAID";
+  if (value === "cancelled" || value === "canceled") return "CANCELED";
+  if (value === "expired") return "EXPIRED";
+  if (value === "pending") return "PENDING";
+  return String(status || "");
 }
 
 function applyStatus(row, status) {

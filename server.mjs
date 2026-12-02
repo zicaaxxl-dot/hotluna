@@ -8,6 +8,7 @@ import { createPixService, parsePayload } from "./src/pix.mjs";
 import { createPartner } from "./src/partner.mjs";
 import { createStore } from "./src/store.mjs";
 import { useGatewayKeys, vizzionConfigured } from "./src/vizzion.mjs";
+import { useNexusKeys } from "./src/nexus.mjs";
 import { createGateways } from "./src/gateways.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +20,7 @@ const PORT = Number(process.env.PORT || 4173);
 const store = createStore(dataDir(root));
 const gateways = createGateways(dataDir(root));
 useGatewayKeys((name) => gateways.keys(name));
+useNexusKeys(() => gateways.keys("c"));
 const partner = createPartner(dataDir(root), store, gateways);
 const sessions = new Map();
 const loginAttempts = new Map();
@@ -262,12 +264,12 @@ async function handlePixApi(req, res, pathname, search) {
     sendJson(res, 401, { ok: false, message: "Chave da API Hotluna inválida." });
     return;
   }
-  const routed = pathname.match(/^\/api\/v1\/pix\/(?:([ab])\/)?(create|status)$/);
+  const routed = pathname.match(/^\/api\/v1\/pix\/(?:([abc])\/)?(create|status)$/);
   if (!routed) {
     sendJson(res, 404, { ok: false, message: "Rota não encontrada." });
     return;
   }
-  const gateway = routed[1] === "b" ? "b" : "a";
+  const gateway = routed[1] === "b" ? "b" : routed[1] === "c" ? "c" : "a";
   const action = routed[2];
   if (action === "create" && req.method === "POST") {
     const body = JSON.parse((await readBody(req)) || "{}");

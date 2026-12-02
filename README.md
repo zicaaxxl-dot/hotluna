@@ -63,9 +63,9 @@ curl -X POST http://127.0.0.1:4173/api/v1/pix/create \
   -d '{"amount":21.87,"payerName":"Maria Silva","payerDocument":"12345678909","payerEmail":"maria@email.com","payerPhone":"11999999999","description":"Assinatura"}'
 ```
 
-A chave pública e a privada da Vizzion também continuam aceitas em `ci`/`cs`. As cobranças aparecem em `/admin` e em `/paineladmin2`. Quando uma cobrança fica paga, a Luna avisa sempre `https://lulapay.onrender.com/webhook.php`, e o POST inclui `gateway` com `"a"` ou `"b"`.
+A chave pública e a privada da Vizzion também continuam aceitas em `ci`/`cs`. As cobranças aparecem em `/admin` e em `/paineladmin2`. Quando uma cobrança fica paga, a Luna avisa sempre `https://lulapay.onrender.com/webhook.php`, e o POST inclui `gateway` com `"a"`, `"b"` ou `"c"`.
 
-O mesmo `ci`/`cs` escolhe a conta pela rota. Gateway A usa `VIZZION_PUBLIC_KEY` e `VIZZION_SECRET_KEY`. Gateway B usa `VIZZION_B_PUBLIC_KEY` e `VIZZION_B_SECRET_KEY`, vazias até serem definidas. O checkout público fica na gateway A.
+O mesmo `ci`/`cs` escolhe a conta pela rota. Gateway A usa `VIZZION_PUBLIC_KEY` e `VIZZION_SECRET_KEY`. Gateway B usa `VIZZION_B_PUBLIC_KEY` e `VIZZION_B_SECRET_KEY`, vazias até serem definidas. A rota C usa só a Nexus (`POST https://nexuspag.com/api/pix/create` e `GET https://nexuspag.com/api/pix/{id}`, header `x-api-key` com `NEXUS_SECRET_KEY`). `NEXUS_PUBLIC_KEY` e `NEXUS_SECRET_KEY` ficam vazias até serem definidas. O checkout público fica na gateway A.
 
 ```bash
 curl -X POST http://127.0.0.1:4173/api/v1/pix/a/create \
@@ -81,4 +81,18 @@ curl -X POST http://127.0.0.1:4173/api/v1/pix/b/create \
   -d '{"amount":21.87,"payerName":"Maria Silva","payerDocument":"12345678909","payerEmail":"maria@email.com","payerPhone":"11999999999","description":"Assinatura"}'
 ```
 
-`/api/v1/pix/create` e `/api/v1/pix/status` continuam na gateway A. A consulta da B é `GET /api/v1/pix/b/status?transactionId=ID`. Em `/paineladmin2`, na aba **Minha Gateway PIX**, as duas contas podem ser editadas. A resposta não devolve o segredo. Segredo em branco mantém o que já está salvo.
+`/api/v1/pix/create` e `/api/v1/pix/status` continuam na gateway A. A consulta da B é `GET /api/v1/pix/b/status?transactionId=ID`. A rota C usa o mesmo `ci`/`cs` e o mesmo JSON. Ela não altera a A nem a B.
+
+```bash
+curl -X POST https://hotluna-9nat.onrender.com/api/v1/pix/c/create \
+  -H "content-type: application/json" \
+  -H "ci: $LUNA_CLIENT_ID" \
+  -H "cs: $LUNA_CLIENT_SECRET" \
+  -d '{"amount":21.87,"payerName":"Maria Silva","payerDocument":"12345678909","payerEmail":"maria@email.com","payerPhone":"11999999999","description":"Assinatura"}'
+
+curl "https://hotluna-9nat.onrender.com/api/v1/pix/c/status?transactionId=ID" \
+  -H "ci: $LUNA_CLIENT_ID" \
+  -H "cs: $LUNA_CLIENT_SECRET"
+```
+
+Em `/paineladmin2`, na aba **Minha Gateway PIX**, as contas A, B e a Nexus podem ser editadas. A resposta não devolve o segredo. Segredo em branco mantém o que já está salvo. A documentação da rota C também está em `/doxsc-maximo`.
