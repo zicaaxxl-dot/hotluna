@@ -13,9 +13,13 @@ export function useNexusKeys(fn) {
   resolveKeys = typeof fn === "function" ? fn : envKeys;
 }
 
+export function nexusApiKey() {
+  const keys = resolveKeys() || {};
+  return String(keys.secretKey || keys.publicKey || "").trim();
+}
+
 export function nexusConfigured() {
-  const keys = resolveKeys();
-  return Boolean(keys.publicKey && keys.secretKey);
+  return Boolean(nexusApiKey());
 }
 
 async function readJson(response) {
@@ -35,12 +39,11 @@ function nexusMessage(body, status) {
 }
 
 function headers() {
-  const keys = resolveKeys();
   return {
     accept: "application/json",
     "content-type": "application/json",
     "user-agent": "HotLuna/1.0",
-    "x-api-key": keys.secretKey,
+    "x-api-key": nexusApiKey(),
   };
 }
 

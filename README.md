@@ -65,7 +65,7 @@ curl -X POST http://127.0.0.1:4173/api/v1/pix/create \
 
 A chave pública e a privada da Vizzion também continuam aceitas em `ci`/`cs`. As cobranças aparecem em `/admin` e em `/paineladmin2`. Quando uma cobrança fica paga, a Luna avisa sempre `https://lulapay.onrender.com/webhook.php`, e o POST inclui `gateway` com `"a"`, `"b"` ou `"c"`.
 
-O mesmo `ci`/`cs` escolhe a conta pela rota. Gateway A usa `VIZZION_PUBLIC_KEY` e `VIZZION_SECRET_KEY`. Gateway B usa `VIZZION_B_PUBLIC_KEY` e `VIZZION_B_SECRET_KEY`, vazias até serem definidas. A rota C usa só a Nexus (`POST https://nexuspag.com/api/pix/create` e `GET https://nexuspag.com/api/pix/{id}`, header `x-api-key` com `NEXUS_SECRET_KEY`). `NEXUS_PUBLIC_KEY` e `NEXUS_SECRET_KEY` ficam vazias até serem definidas. O checkout público fica na gateway A.
+O mesmo `ci`/`cs` escolhe a conta pela rota. Gateway A usa `VIZZION_PUBLIC_KEY` e `VIZZION_SECRET_KEY`. Gateway B usa `VIZZION_B_PUBLIC_KEY` e `VIZZION_B_SECRET_KEY`, vazias até serem definidas. A rota C usa só a Nexus (`POST https://nexuspag.com/api/pix/create` e `GET https://nexuspag.com/api/pix/{id}`, header `x-api-key`). A chave é `NEXUS_SECRET_KEY`. `NEXUS_PUBLIC_KEY` pode ficar vazia. O checkout público fica na gateway A.
 
 ```bash
 curl -X POST http://127.0.0.1:4173/api/v1/pix/a/create \

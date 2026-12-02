@@ -124,7 +124,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   const allowed = catalogCents(homeConfig);
 
   async function issueNexus(input, payer) {
-    if (!nexusConfigured()) return { ok: false, message: "Chaves da Nexus não configuradas no servidor." };
+    if (!nexusConfigured()) return { ok: false, message: "Falta a chave da Nexus. Cole a x-api-key em Gateway C — Secret Key no /paineladmin2 e salve, ou defina NEXUS_SECRET_KEY no Render." };
     const id = `hl_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`;
     const callbackUrl = publicWebhook(publicBaseUrl());
     let charge;
