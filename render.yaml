@@ -19,6 +19,34 @@ services:
         sync: false
       - key: VIZZION_B_SECRET_KEY
         sync: false
+      - key: VIZZION_D_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_D_SECRET_KEY
+        sync: false
+      - key: VIZZION_E_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_E_SECRET_KEY
+        sync: false
+      - key: VIZZION_F_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_F_SECRET_KEY
+        sync: false
+      - key: VIZZION_G_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_G_SECRET_KEY
+        sync: false
+      - key: VIZZION_H_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_H_SECRET_KEY
+        sync: false
+      - key: VIZZION_I_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_I_SECRET_KEY
+        sync: false
+      - key: VIZZION_J_PUBLIC_KEY
+        sync: false
+      - key: VIZZION_J_SECRET_KEY
+        sync: false
       - key: NEXUS_PUBLIC_KEY
         sync: false
       - key: NEXUS_SECRET_KEY

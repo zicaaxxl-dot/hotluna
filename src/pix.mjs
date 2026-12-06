@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import QRCode from "qrcode";
 import { PARTNER_WEBHOOK_URL } from "./partner.mjs";
-import { createPixCharge, findTransaction, gatewayMessage, gatewayName, vizzionConfigured } from "./vizzion.mjs";
+import { createPixCharge, findTransaction, gatewayMessage, vizzionConfigured } from "./vizzion.mjs";
 import { createNexusCharge, findNexusCharge, nexusConfigured } from "./nexus.mjs";
+import { isNexusRoute, routeLetter } from "./routes.mjs";
 
 const LOOKUP_GAP_MS = 25_000;
 
@@ -190,19 +191,19 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   }
 
   async function issue(input, { catalogOnly, gateway = "a" }) {
-    const which = gateway === "c" ? "c" : gatewayName(gateway);
+    const which = routeLetter(gateway);
     const donation = Boolean(catalogOnly) && (
       String(input.donation || "") === "1" || String(input.description || "").trim() === "Doação"
     );
     const payer = validatePayer(input, { catalog: donation || !catalogOnly ? null : allowed, donation });
     if (payer.error) return { ok: false, message: payer.error };
-    if (which === "c") return issueNexus(input, payer);
+    if (isNexusRoute(which)) return issueNexus(input, payer);
     if (!vizzionConfigured(which)) {
       return {
         ok: false,
-        message: which === "b"
-          ? "Chaves da gateway B não configuradas no servidor."
-          : "Chaves da VizzionPay não configuradas no servidor.",
+        message: which === "a"
+          ? "Chaves da VizzionPay não configuradas no servidor."
+          : `Chaves da gateway ${which.toUpperCase()} não configuradas no servidor.`,
       };
     }
 
@@ -259,6 +260,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
       lastLookupAt: 0,
     };
     await store.add(row);
+    const routeMark = which === "a" || which === "b" ? {} : { gateway: which };
     return {
       ok: true,
       success: true,
@@ -269,6 +271,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
       pix_code: copyPaste,
       copyPaste,
       qrCodeBase64,
+      ...routeMark,
       data: {
         id,
         transactionId: id,
@@ -277,6 +280,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
         copyPaste,
         pix_code: copyPaste,
         qrCodeBase64,
+        ...routeMark,
       },
     };
   }
@@ -284,7 +288,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   async function status(transactionId, { refresh = false, gateway = "a" } = {}) {
     const row = store.get(transactionId);
     if (!row) return { ok: false, message: "Cobrança não encontrada." };
-    const which = row.gateway === "c" ? "c" : row.gateway === "b" || row.gateway === "a" ? row.gateway : gatewayName(gateway);
+    const which = routeLetter(row.gateway || gateway);
     const stale = Date.now() - (row.lastLookupAt || 0) > LOOKUP_GAP_MS;
     if (refresh && row.status === "PENDING" && stale && which === "c" && nexusConfigured()) {
       row.lastLookupAt = Date.now();
@@ -334,7 +338,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
 
   function paidPayload(row, transactionId) {
     const amount = (row.amountCents || 0) / 100;
-    const gateway = row.gateway === "b" ? "b" : row.gateway === "c" ? "c" : "a";
+    const gateway = routeLetter(row.gateway);
     return {
       event: "TRANSACTION_PAID",
       gateway,
@@ -375,7 +379,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
 
   function routeHold(row) {
     if (!gateways || !row) return "";
-    const policy = gateways.webhookPolicy(row.gateway === "b" || row.gateway === "c" ? row.gateway : "a");
+    const policy = gateways.webhookPolicy(routeLetter(row.gateway));
     if (!policy.enabled) return "hold";
     if (policy.since && String(row.createdAt || "") < policy.since) return "skip";
     return "";

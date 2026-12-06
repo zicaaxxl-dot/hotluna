@@ -1,15 +1,19 @@
+import { vizzionLetter } from "./routes.mjs";
+
 const BASE = "https://app.vizzionpay.com.br/api/v1";
 
 function envKeys(gateway) {
-  if (gateway === "b") {
+  const letter = vizzionLetter(gateway);
+  if (letter === "a") {
     return {
-      publicKey: process.env.VIZZION_B_PUBLIC_KEY || "",
-      secretKey: process.env.VIZZION_B_SECRET_KEY || "",
+      publicKey: process.env.VIZZION_PUBLIC_KEY || "",
+      secretKey: process.env.VIZZION_SECRET_KEY || "",
     };
   }
+  const suffix = letter.toUpperCase();
   return {
-    publicKey: process.env.VIZZION_PUBLIC_KEY || "",
-    secretKey: process.env.VIZZION_SECRET_KEY || "",
+    publicKey: process.env[`VIZZION_${suffix}_PUBLIC_KEY`] || "",
+    secretKey: process.env[`VIZZION_${suffix}_SECRET_KEY`] || "",
   };
 }
 
@@ -20,7 +24,7 @@ export function useGatewayKeys(fn) {
 }
 
 export function gatewayName(value) {
-  return value === "b" ? "b" : "a";
+  return vizzionLetter(value);
 }
 
 export function vizzionConfigured(gateway = "a") {

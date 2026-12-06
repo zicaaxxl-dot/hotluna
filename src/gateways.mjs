@@ -1,17 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
+import { ROUTE_LETTERS } from "./routes.mjs";
+
+function emptySlot() {
+  return { publicKey: "", secretKey: "" };
+}
 
 function empty() {
-  return {
-    a: { publicKey: "", secretKey: "" },
-    b: { publicKey: "", secretKey: "" },
-    c: { publicKey: "", secretKey: "" },
-  };
+  return Object.fromEntries(ROUTE_LETTERS.map((letter) => [letter, emptySlot()]));
 }
 
 function slot(which) {
-  if (which === "b" || which === "c") return which;
-  return "a";
+  const letter = String(which || "").toLowerCase();
+  return ROUTE_LETTERS.includes(letter) ? letter : "a";
 }
 
 function webhookState(value) {
@@ -22,21 +23,23 @@ function webhookState(value) {
 }
 
 function envPair(which) {
-  if (which === "b") {
-    return {
-      publicKey: process.env.VIZZION_B_PUBLIC_KEY || "",
-      secretKey: process.env.VIZZION_B_SECRET_KEY || "",
-    };
-  }
-  if (which === "c") {
+  const letter = slot(which);
+  if (letter === "c") {
     return {
       publicKey: process.env.NEXUS_PUBLIC_KEY || "",
       secretKey: process.env.NEXUS_SECRET_KEY || "",
     };
   }
+  if (letter === "a") {
+    return {
+      publicKey: process.env.VIZZION_PUBLIC_KEY || "",
+      secretKey: process.env.VIZZION_SECRET_KEY || "",
+    };
+  }
+  const suffix = letter.toUpperCase();
   return {
-    publicKey: process.env.VIZZION_PUBLIC_KEY || "",
-    secretKey: process.env.VIZZION_SECRET_KEY || "",
+    publicKey: process.env[`VIZZION_${suffix}_PUBLIC_KEY`] || "",
+    secretKey: process.env[`VIZZION_${suffix}_SECRET_KEY`] || "",
   };
 }
 
@@ -44,34 +47,30 @@ export function createGateways(dir) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, "gateways.json");
   let saved = empty();
-  const webhooks = { a: webhookState(), b: webhookState(), c: webhookState() };
+  const webhooks = Object.fromEntries(ROUTE_LETTERS.map((letter) => [letter, webhookState()]));
   if (fs.existsSync(file)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-      for (const which of ["a", "b", "c"]) {
+      for (const which of ROUTE_LETTERS) {
         saved[which] = {
           publicKey: String(parsed?.[which]?.publicKey || ""),
           secretKey: String(parsed?.[which]?.secretKey || ""),
         };
+        webhooks[which] = webhookState(parsed?.[`${which}Webhook`]);
       }
-      webhooks.a = webhookState(parsed?.aWebhook);
-      webhooks.b = webhookState(parsed?.bWebhook);
-      webhooks.c = webhookState(parsed?.cWebhook);
     } catch {
       fs.renameSync(file, `${file}.broken-${Date.now()}`);
     }
   }
 
   function persist() {
+    const body = {};
+    for (const which of ROUTE_LETTERS) {
+      body[which] = saved[which];
+      body[`${which}Webhook`] = webhooks[which];
+    }
     const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({
-      a: saved.a,
-      b: saved.b,
-      c: saved.c,
-      aWebhook: webhooks.a,
-      bWebhook: webhooks.b,
-      cWebhook: webhooks.c,
-    }));
+    fs.writeFileSync(tmp, JSON.stringify(body));
     fs.renameSync(tmp, file);
   }
 

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { EXTRA_VIZZION_ROUTES, routeLetter } from "./routes.mjs";
 
 const FILE = "partner.json";
 export const PARTNER_WEBHOOK_URL = "https://lulapay.onrender.com/webhook.php";
@@ -63,7 +64,7 @@ export function createPartner(dir, store = null, gateways = null) {
     const stamp = new Date().toISOString();
     let changed = false;
     for (const row of store.all()) {
-      const rowGateway = row.gateway === "b" || row.gateway === "c" ? row.gateway : "a";
+      const rowGateway = routeLetter(row.gateway);
       if (rowGateway !== which || row.partnerNotifiedAt || row.partnerSkippedAt) continue;
       if (!since || String(row.createdAt || "") < since) {
         row.partnerSkippedAt = stamp;
@@ -119,6 +120,15 @@ export function createPartner(dir, store = null, gateways = null) {
         vizzionBSecretSet: gatewayB.secretSet,
         vizzionALulaWebhook: gateways?.webhookPolicy("a")?.enabled === false ? "off" : "on",
         vizzionBLulaWebhook: gateways?.webhookPolicy("b")?.enabled === false ? "off" : "on",
+        ...Object.assign({}, ...EXTRA_VIZZION_ROUTES.map((letter) => {
+          const up = letter.toUpperCase();
+          const info = gateways?.publicInfo(letter) || { publicKey: "", secretSet: false };
+          return {
+            [`vizzion${up}PublicKey`]: info.publicKey,
+            [`vizzion${up}SecretSet`]: info.secretSet,
+            [`vizzion${up}LulaWebhook`]: gateways?.webhookPolicy(letter)?.enabled === false ? "off" : "on",
+          };
+        })),
         nexusPublicKey: gateways?.publicInfo("c")?.publicKey || "",
         nexusSecretSet: gateways?.publicInfo("c")?.secretSet || false,
         nexusLulaWebhook: gateways?.webhookPolicy("c")?.enabled === false ? "off" : "on",
@@ -150,9 +160,19 @@ export function createPartner(dir, store = null, gateways = null) {
     if (!matches(input.email, input.password)) return { ok: false, message: "E-mail ou senha incorretos." };
     if (input.regenerateKeys) Object.assign(account, freshKeys());
     account.webhookUrl = PARTNER_WEBHOOK_URL;
-    if (gateways && (typeof input.vizzionAPublicKey === "string" || typeof input.vizzionBPublicKey === "string")) {
+    if (gateways && typeof input.vizzionAPublicKey === "string") {
       gateways.savePair("a", input.vizzionAPublicKey, input.vizzionASecretKey);
+    }
+    if (gateways && typeof input.vizzionBPublicKey === "string") {
       gateways.savePair("b", input.vizzionBPublicKey, input.vizzionBSecretKey);
+    }
+    if (gateways) {
+      for (const letter of EXTRA_VIZZION_ROUTES) {
+        const up = letter.toUpperCase();
+        const pub = input[`vizzion${up}PublicKey`];
+        if (typeof pub === "string") gateways.savePair(letter, pub, input[`vizzion${up}SecretKey`]);
+        applyLulaSwitch(input[`vizzion${up}LulaWebhook`], letter);
+      }
     }
     if (gateways && typeof input.nexusPublicKey === "string") {
       gateways.savePair("c", input.nexusPublicKey, input.nexusSecretKey);

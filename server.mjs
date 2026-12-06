@@ -265,12 +265,12 @@ async function handlePixApi(req, res, pathname, search) {
     sendJson(res, 401, { ok: false, message: "Chave da API Hotluna inválida." });
     return;
   }
-  const routed = pathname.match(/^\/api\/v1\/pix\/(?:([abc])\/)?(create|status)$/);
+  const routed = pathname.match(/^\/api\/v1\/pix\/(?:([a-j])\/)?(create|status)$/);
   if (!routed) {
     sendJson(res, 404, { ok: false, message: "Rota não encontrada." });
     return;
   }
-  const gateway = routed[1] === "b" ? "b" : routed[1] === "c" ? "c" : "a";
+  const gateway = routed[1] || "a";
   const action = routed[2];
   if (action === "create" && req.method === "POST") {
     const body = JSON.parse((await readBody(req)) || "{}");
