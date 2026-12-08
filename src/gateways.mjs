@@ -48,7 +48,7 @@ export function createGateways(dir) {
   const file = path.join(dir, "gateways.json");
   let saved = empty();
   const webhooks = Object.fromEntries(ROUTE_LETTERS.map((letter) => [letter, webhookState()]));
-  let quota = { enabled: true, since: "" };
+  let quota = { enabled: false, since: "" };
   if (fs.existsSync(file)) {
     try {
       const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -60,10 +60,9 @@ export function createGateways(dir) {
         webhooks[which] = webhookState(parsed?.[`${which}Webhook`]);
       }
       if (parsed?.lulaQuota && typeof parsed.lulaQuota === "object") {
-        quota = {
-          enabled: parsed.lulaQuota.enabled !== false,
-          since: String(parsed.lulaQuota.since || ""),
-        };
+        const since = String(parsed.lulaQuota.since || "");
+        const explicitlyOn = parsed.lulaQuota.enabled !== false && since !== "";
+        quota = { enabled: explicitlyOn, since: explicitlyOn ? since : "" };
       }
     } catch {
       fs.renameSync(file, `${file}.broken-${Date.now()}`);
@@ -121,12 +120,12 @@ export function createGateways(dir) {
   }
 
   function quotaPolicy() {
-    return { enabled: quota.enabled !== false, since: quota.since || "" };
+    return { enabled: quota.enabled === true, since: quota.since || "" };
   }
 
   function setQuota(enabled) {
     const on = Boolean(enabled);
-    const wasOn = quota.enabled !== false;
+    const wasOn = quota.enabled === true;
     if (on === wasOn) return false;
     quota.enabled = on;
     if (on) quota.since = new Date().toISOString();

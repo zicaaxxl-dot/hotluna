@@ -390,7 +390,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   }
 
   function quotaPolicy() {
-    if (!gateways?.quotaPolicy) return { enabled: true, since: "" };
+    if (!gateways?.quotaPolicy) return { enabled: false, since: "" };
     return gateways.quotaPolicy();
   }
 

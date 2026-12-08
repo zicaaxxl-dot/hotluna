@@ -135,7 +135,7 @@ export function createPartner(dir, store = null, gateways = null) {
       },
       vitrine: { enabled: true, slug: "lunaharts" },
       lulaHeldAmount: lulaHeldAmount(),
-      lulaQuotaSkip: gateways?.quotaPolicy?.().enabled === false ? "off" : "on",
+      lulaQuotaSkip: gateways?.quotaPolicy?.().enabled ? "on" : "off",
     };
   }
 
