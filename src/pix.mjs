@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import QRCode from "qrcode";
-import { PARTNER_WEBHOOK_URL } from "./partner.mjs";
+import { partnerWebhookUrl } from "./partner.mjs";
 import { createPixCharge, findTransaction, gatewayMessage, vizzionConfigured } from "./vizzion.mjs";
 import { createNexusCharge, findNexusCharge, nexusConfigured } from "./nexus.mjs";
 import { isNexusRoute, routeLetter } from "./routes.mjs";
@@ -159,7 +159,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
       payerName: payer.name,
       payerDocument: payer.document,
       externalRef: String(input.externalRef || input.external_id || input.orderId || "").slice(0, 120),
-      notifyUrl: PARTNER_WEBHOOK_URL,
+      notifyUrl: partnerWebhookUrl(),
       partnerNotifiedAt: null,
       createdAt: new Date().toISOString(),
       paidAt: null,
@@ -253,7 +253,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
       payerName: payer.name,
       payerDocument: payer.document,
       externalRef: String(input.externalRef || input.external_id || input.orderId || "").slice(0, 120),
-      notifyUrl: PARTNER_WEBHOOK_URL,
+      notifyUrl: partnerWebhookUrl(),
       partnerNotifiedAt: null,
       createdAt: new Date().toISOString(),
       paidAt: null,
@@ -365,7 +365,9 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   }
 
   async function postPaid(row, transactionId) {
-    const response = await fetch(PARTNER_WEBHOOK_URL, {
+    const destination = partnerWebhookUrl();
+    if (!destination) return false;
+    const response = await fetch(destination, {
       method: "POST",
       headers: { "content-type": "application/json", "user-agent": "HotLuna/1.0" },
       body: JSON.stringify(paidPayload(row, transactionId)),
@@ -373,7 +375,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
     });
     const body = await response.text();
     const accepted = response.ok && !body.toLowerCase().includes("pendente");
-    console.log(`webhook lulapay ${response.status} ${accepted ? "aceito" : "pendente"}`);
+    console.log(`webhook parceiro ${response.status} ${accepted ? "aceito" : "pendente"}`);
     return accepted;
   }
 
@@ -440,7 +442,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
       row.partnerQuotaSkipAt = stamp;
       row.partnerSkippedAt = stamp;
       await store.update(row.id, row);
-      console.log(`webhook lulapay retido ${row.id}`);
+      console.log(`webhook parceiro retido ${row.id}`);
       return;
     }
     try {
@@ -451,11 +453,11 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
         if (accepted) break;
       }
       if (!accepted) return;
-      row.notifyUrl = PARTNER_WEBHOOK_URL;
+      row.notifyUrl = partnerWebhookUrl();
       row.partnerNotifiedAt = new Date().toISOString();
       await store.update(row.id, row);
     } catch (error) {
-      console.error("webhook lulapay", error.message || error);
+      console.error("webhook parceiro", error.message || error);
     }
   }
 
@@ -506,7 +508,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
       return { ok: false, message: "Essa cobrança fica na Luna e não vai para a LulaPay." };
     }
     row.partnerNotifiedAt = null;
-    row.notifyUrl = PARTNER_WEBHOOK_URL;
+    row.notifyUrl = partnerWebhookUrl();
     await notifyIfPaid(row);
     return row.partnerNotifiedAt
       ? { ok: true }

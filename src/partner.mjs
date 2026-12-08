@@ -4,8 +4,19 @@ import path from "node:path";
 import { EXTRA_VIZZION_ROUTES, routeLetter } from "./routes.mjs";
 
 const FILE = "partner.json";
-export const PARTNER_WEBHOOK_URL = "https://lulapay.onrender.com/webhook.php";
 const RETIRED_CLIENT_ID = "ci_e4e626ce6b68908ecb3be4d8";
+
+export function partnerWebhookUrl() {
+  const raw = String(process.env.PARTNER_WEBHOOK_URL || "").trim();
+  if (!raw) return "";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") return "";
+    return url.toString();
+  } catch {
+    return "";
+  }
+}
 
 function token(bytes) {
   return crypto.randomBytes(bytes).toString("hex");
@@ -29,7 +40,7 @@ export function createPartner(dir, store = null, gateways = null) {
     name: "Conta Principal",
     email: (process.env.PARTNER_EMAIL || "parceiro@hotluna.com").trim().toLowerCase(),
     password: process.env.PARTNER_PASSWORD || `luna-${token(6)}`,
-    webhookUrl: PARTNER_WEBHOOK_URL,
+    webhookUrl: partnerWebhookUrl(),
     createdAt: new Date().toISOString(),
     clientId: "",
     clientSecret: "",
@@ -44,7 +55,7 @@ export function createPartner(dir, store = null, gateways = null) {
 
   const envId = process.env.LUNA_CLIENT_ID || "";
   const envSecret = process.env.LUNA_CLIENT_SECRET || "";
-  account.webhookUrl = PARTNER_WEBHOOK_URL;
+  account.webhookUrl = partnerWebhookUrl();
   if (envId && envSecret && envId !== RETIRED_CLIENT_ID) {
     account.clientId = envId;
     account.clientSecret = envSecret;
@@ -161,7 +172,7 @@ export function createPartner(dir, store = null, gateways = null) {
   function update(input) {
     if (!matches(input.email, input.password)) return { ok: false, message: "E-mail ou senha incorretos." };
     if (input.regenerateKeys) Object.assign(account, freshKeys());
-    account.webhookUrl = PARTNER_WEBHOOK_URL;
+    account.webhookUrl = partnerWebhookUrl();
     if (gateways && typeof input.vizzionAPublicKey === "string") {
       gateways.savePair("a", input.vizzionAPublicKey, input.vizzionASecretKey);
     }
@@ -230,7 +241,7 @@ export function createPartner(dir, store = null, gateways = null) {
     update,
     credentialsMatch,
     secretMatches,
-    webhookUrl: () => PARTNER_WEBHOOK_URL,
+    webhookUrl: partnerWebhookUrl,
     clientId: () => account.clientId,
   };
 }
