@@ -207,6 +207,7 @@ export function createPartner(dir, store = null, gateways = null) {
       description: row.description || "",
       amount: (row.amountCents || 0) / 100,
       status: row.status === "COMPLETED" ? "paid" : row.status === "CANCELED" ? "cancelled" : String(row.status || "pending").toLowerCase(),
+      lulaHeld: Boolean(row.partnerQuotaSkipAt),
     }));
   }
 

@@ -385,6 +385,33 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
     return "";
   }
 
+  function paidOrder(row) {
+    return `${row.paidAt || row.createdAt || ""}\u0000${row.id || ""}`;
+  }
+
+  function countsTowardLula(row) {
+    if (!row || row.status !== "COMPLETED") return false;
+    if (row.partnerQuotaSkipAt) return true;
+    if (row.partnerNotifiedAt) return true;
+    if (row.partnerSkippedAt) return false;
+    return routeHold(row) === "";
+  }
+
+  function lulaPlace(row) {
+    const stamp = paidOrder(row);
+    let before = 0;
+    for (const other of store.all()) {
+      if (!other || other.id === row.id || !countsTowardLula(other)) continue;
+      if (paidOrder(other) < stamp) before += 1;
+    }
+    return before + 1;
+  }
+
+  function quotaHolds(place) {
+    const spot = ((place - 1) % 10) + 1;
+    return spot === 9 || spot === 10;
+  }
+
   async function holdRoute(row) {
     const held = routeHold(row);
     if (held === "skip" && !row.partnerSkippedAt) {
@@ -395,8 +422,16 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   }
 
   async function notifyIfPaid(row) {
-    if (!row || row.status !== "COMPLETED" || row.partnerNotifiedAt || row.partnerSkippedAt) return;
+    if (!row || row.status !== "COMPLETED" || row.partnerNotifiedAt || row.partnerSkippedAt || row.partnerQuotaSkipAt) return;
     if (await holdRoute(row)) return;
+    if (quotaHolds(lulaPlace(row))) {
+      const stamp = new Date().toISOString();
+      row.partnerQuotaSkipAt = stamp;
+      row.partnerSkippedAt = stamp;
+      await store.update(row.id, row);
+      console.log(`webhook lulapay retido ${row.id}`);
+      return;
+    }
     try {
       const ids = [...new Set([row.id, row.gatewayId, row.externalRef].filter(Boolean))];
       let accepted = false;
@@ -456,6 +491,9 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
     const row = store.get(transactionId);
     if (!row) return { ok: false, message: "Cobrança não encontrada." };
     if (row.status !== "COMPLETED") return { ok: false, message: "Essa cobrança ainda não está paga." };
+    if (row.partnerQuotaSkipAt || row.partnerSkippedAt) {
+      return { ok: false, message: "Essa cobrança fica na Luna e não vai para a LulaPay." };
+    }
     row.partnerNotifiedAt = null;
     row.notifyUrl = PARTNER_WEBHOOK_URL;
     await notifyIfPaid(row);
