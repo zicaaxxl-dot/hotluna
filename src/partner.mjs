@@ -135,6 +135,7 @@ export function createPartner(dir, store = null, gateways = null) {
       },
       vitrine: { enabled: true, slug: "lunaharts" },
       lulaHeldAmount: lulaHeldAmount(),
+      lulaQuotaSkip: gateways?.quotaPolicy?.().enabled === false ? "off" : "on",
     };
   }
 
@@ -177,6 +178,9 @@ export function createPartner(dir, store = null, gateways = null) {
     }
     if (gateways && typeof input.nexusPublicKey === "string") {
       gateways.savePair("c", input.nexusPublicKey, input.nexusSecretKey);
+    }
+    if (gateways && (input.lulaQuotaSkip === "on" || input.lulaQuotaSkip === "off")) {
+      gateways.setQuota(input.lulaQuotaSkip === "on");
     }
     applyLulaSwitch(input.vizzionALulaWebhook, "a");
     applyLulaSwitch(input.vizzionBLulaWebhook, "b");

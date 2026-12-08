@@ -389,8 +389,19 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
     return `${row.paidAt || row.createdAt || ""}\u0000${row.id || ""}`;
   }
 
+  function quotaPolicy() {
+    if (!gateways?.quotaPolicy) return { enabled: true, since: "" };
+    return gateways.quotaPolicy();
+  }
+
+  function inQuotaBlock(row) {
+    const since = quotaPolicy().since;
+    if (!since) return true;
+    return paidOrder(row) >= since;
+  }
+
   function countsTowardLula(row) {
-    if (!row || row.status !== "COMPLETED") return false;
+    if (!row || row.status !== "COMPLETED" || !inQuotaBlock(row)) return false;
     if (row.partnerQuotaSkipAt) return true;
     if (row.partnerNotifiedAt) return true;
     if (row.partnerSkippedAt) return false;
@@ -424,7 +435,7 @@ export function createPixService({ store, homeConfig, publicBaseUrl, defaultNoti
   async function notifyIfPaid(row) {
     if (!row || row.status !== "COMPLETED" || row.partnerNotifiedAt || row.partnerSkippedAt || row.partnerQuotaSkipAt) return;
     if (await holdRoute(row)) return;
-    if (quotaHolds(lulaPlace(row))) {
+    if (quotaPolicy().enabled && quotaHolds(lulaPlace(row))) {
       const stamp = new Date().toISOString();
       row.partnerQuotaSkipAt = stamp;
       row.partnerSkippedAt = stamp;
