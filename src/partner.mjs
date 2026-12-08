@@ -134,6 +134,7 @@ export function createPartner(dir, store = null, gateways = null) {
         nexusLulaWebhook: gateways?.webhookPolicy("c")?.enabled === false ? "off" : "on",
       },
       vitrine: { enabled: true, slug: "lunaharts" },
+      lulaHeldAmount: lulaHeldAmount(),
     };
   }
 
@@ -197,6 +198,14 @@ export function createPartner(dir, store = null, gateways = null) {
 
   function secretMatches(value) {
     return sameSecret(value, account.clientSecret);
+  }
+
+  function lulaHeldAmount() {
+    const cents = (store?.all() || []).reduce((sum, row) => {
+      if (row.status !== "COMPLETED" || !row.partnerQuotaSkipAt || row.partnerNotifiedAt) return sum;
+      return sum + Number(row.amountCents || 0);
+    }, 0);
+    return cents / 100;
   }
 
   function panelPayments() {
