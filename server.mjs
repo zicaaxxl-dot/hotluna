@@ -46,6 +46,8 @@ const PAGES = new Map([
   ["/teste-nexus", "teste-nexus.html"],
   ["/paineladmin2", "paineladmin2.html"],
   ["/lunaharts", "lunaharts.html"],
+  ["/daianevargas", "index.html"],
+  ["/dayvargas", "index.html"],
 ]);
 
 const TYPES = {
@@ -99,6 +101,7 @@ const pix = createPixService({
 function configForSlug(slug) {
   const clean = String(slug || "").replace(/^@+/, "").toLowerCase();
   if (clean === "lunaharts") return structuredClone(lunahartsConfig);
+  if (clean === "daianevargas" || clean === "dayvargas") return structuredClone(homeConfig);
   const fallback = structuredClone(homeConfig);
   fallback.found = false;
   return fallback;
