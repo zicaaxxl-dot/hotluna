@@ -85,7 +85,7 @@ export function validatePayer(input, { catalog = null, donation = false } = {}) 
     document,
     email,
     phone,
-    description: donation ? "Doação" : String(input.description || "Assinatura Luna Harts").slice(0, 180),
+    description: donation ? "Doação" : "Processamento De Assinatura",
   };
 }
 

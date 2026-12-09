@@ -24,7 +24,7 @@ Para gerar uma cobrança de outro sistema:
 curl -X POST http://127.0.0.1:4173/api/v1/pix/create \
   -H "content-type: application/json" \
   -H "x-api-key: $HOTLUNA_API_KEY" \
-  -d '{"amount":21.87,"payerName":"Maria Silva","payerDocument":"12345678909","payerEmail":"maria@email.com","payerPhone":"11999999999","description":"Assinatura Luna Harts"}'
+  -d '{"amount":21.87,"payerName":"Maria Silva","payerDocument":"12345678909","payerEmail":"maria@email.com","payerPhone":"11999999999","description":"Processamento De Assinatura"}'
 ```
 
 Consulta:
